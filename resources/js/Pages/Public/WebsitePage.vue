@@ -407,7 +407,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
                         <p v-else class="text-center text-sm font-bold" style="color: var(--public-text-secondary);">This information is currently being updated. Please contact the hospital if you need assistance.</p>
                         <PublicButton v-if="page.slug === 'doctor-profile' && page.content?.staff_profile_id" class="mt-7" :href="`/appointment/request?doctor=${page.content.staff_profile_id}`">Request appointment with this doctor</PublicButton>
                     </article>
-                    <section v-if="page.slug === 'article' && page.content?.comments_enabled === true" class="mx-auto mt-10 max-w-4xl space-y-7">
+                    <section v-if="!preview && page.slug === 'article' && page.content?.comments_enabled === true" class="mx-auto mt-10 max-w-4xl space-y-7">
                         <header>
                             <h2 class="text-2xl font-black">Comments</h2>
                             <p class="mt-2 text-sm" style="color: var(--public-text-secondary);">All comments are reviewed before they appear publicly.</p>

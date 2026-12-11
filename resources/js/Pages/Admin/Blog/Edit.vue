@@ -1,7 +1,8 @@
 <script setup>
 import AppLayout from '@/Layouts/AppLayout.vue';
+import RichTextEditor from '@/Components/Blog/RichTextEditor.vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, onMounted, onUnmounted } from 'vue';
 
 const props = defineProps({
   post: { type: Object, default: null },
@@ -13,7 +14,7 @@ const props = defineProps({
 const page = usePage();
 const form = useForm({
   title: props.post?.title || '', slug: props.post?.slug || '', summary: props.post?.summary || '',
-  subtitle: props.post?.content?.subtitle || '', body: props.post?.content?.body || '',
+  subtitle: props.post?.content?.subtitle || '', body: props.post?.body_html || '', body_format: 'html',
   author: props.post?.content?.author || '', category: props.post?.content?.category || '',
   tags: props.post?.content?.tags || '', seo_title: props.post?.content?.seo_title || '',
   seo_description: props.post?.content?.seo_description || '',
@@ -26,15 +27,24 @@ const upload = useForm({ title: '', alt_text: '', caption: '', credit: '', image
 const uploadTarget = ref('cover');
 const moderationNotes = ref({});
 const availableMedia = computed(() => props.media.map((asset) => ({ ...asset, reference: `/public-site/media/${asset.id}` })));
+const draftPreview = computed(() => props.post ? `/admin/news/${props.post.id}/preview` : null);
 const preview = computed(() => props.post?.status === 'published' ? `/news/${props.post?.slug}` : null);
-const editorActions = [
-  { label: 'Heading', markup: '\\n## Section heading\\n' },
-  { label: 'Bold', markup: '**important text**' },
-  { label: 'Bullet list', markup: '\\n- First point\\n- Second point\\n' },
-  { label: 'Numbered list', markup: '\\n1. First step\\n2. Second step\\n' },
-  { label: 'Link', markup: '[descriptive link](https://example.org)' },
-];
-function appendMarkup(markup) { form.body += markup.replaceAll('\\n', '\n'); }
+function warnUnsaved(event) {
+  if (!form.isDirty) return;
+  event.preventDefault();
+  event.returnValue = '';
+}
+let removeNavigationGuard;
+onMounted(() => {
+  window.addEventListener('beforeunload', warnUnsaved);
+  removeNavigationGuard = router.on('before', (event) => {
+    if (form.isDirty && event.detail.visit.method === 'get' && !window.confirm('Leave without saving your draft?')) event.preventDefault();
+  });
+});
+onUnmounted(() => {
+  window.removeEventListener('beforeunload', warnUnsaved);
+  removeNavigationGuard?.();
+});
 
 function save() {
   if (props.post) form.patch(`/admin/news/${props.post.id}`, { preserveScroll: true });
@@ -69,7 +79,7 @@ function uploadImage() {
 
 <template>
   <AppLayout :title="post ? 'Edit blog post' : 'New blog post'">
-    <div class="mx-auto max-w-6xl space-y-6">
+    <div class="mx-auto max-w-screen-2xl space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <Link href="/admin/news" class="text-sm font-semibold text-slate-500 hover:underline">← All blog posts</Link>
@@ -77,24 +87,24 @@ function uploadImage() {
           <p class="mt-1 text-sm text-slate-500">Your draft is separate from the published article. Save changes before publishing.</p>
         </div>
         <div v-if="post" class="flex flex-wrap gap-2">
+          <a v-if="draftPreview && !form.isDirty" :href="draftPreview" target="_blank" rel="noopener noreferrer" class="rounded-lg border px-3 py-2 text-sm font-semibold">Preview draft ↗</a>
+          <button v-else type="button" disabled class="rounded-lg border px-3 py-2 text-sm opacity-50" title="Save your changes before previewing">Preview draft (save first)</button>
           <a v-if="preview" :href="preview" target="_blank" rel="noopener" class="rounded-lg border px-3 py-2 text-sm font-semibold">View published post ↗</a>
           <button v-if="post.status === 'published'" type="button" class="rounded-lg border px-3 py-2 text-sm font-semibold" @click="unpublish">Unpublish</button>
           <button v-if="can_publish" type="button" :disabled="form.isDirty" class="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50" @click="publish">Publish saved draft</button>
         </div>
       </div>
 
-      <form class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]" @submit.prevent="save">
+      <form class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_17rem]" @submit.prevent="save">
         <div class="space-y-6">
           <section class="space-y-4 rounded-xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
             <h3 class="text-lg font-bold">Article content</h3>
             <label class="block text-sm font-semibold">Post title<input v-model="form.title" maxlength="255" required class="mt-1 w-full rounded-lg border-slate-300" placeholder="Write a clear headline" /></label>
             <label class="block text-sm font-semibold">Subtitle<input v-model="form.subtitle" maxlength="300" class="mt-1 w-full rounded-lg border-slate-300" placeholder="Optional standfirst beneath the title" /></label>
             <label class="block text-sm font-semibold">Short excerpt<textarea v-model="form.summary" maxlength="1000" rows="3" class="mt-1 w-full rounded-lg border-slate-300" placeholder="Shown on the news listing and shared links" /></label>
-            <div class="flex flex-wrap gap-2" aria-label="Article formatting tools">
-              <button v-for="action in editorActions" :key="action.label" type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold" @click="appendMarkup(action.markup)">{{ action.label }}</button>
-            </div>
-            <label class="block text-sm font-semibold">Post body<textarea v-model="form.body" required rows="18" class="mt-1 w-full rounded-lg border-slate-300 font-sans leading-relaxed" placeholder="Write the full article. Separate paragraphs with blank lines." /></label>
-            <p class="text-xs text-slate-500">Use the formatting buttons for headings, emphasis, lists and links. Articles render safely formatted Markdown on the public site.</p>
+            <label class="block text-sm font-semibold">Post body</label>
+            <RichTextEditor v-model="form.body" :media="availableMedia" :key="post?.id || 'new'" />
+            <p class="text-xs text-slate-500">{{ form.processing ? 'Saving…' : form.isDirty ? 'Unsaved changes' : 'Draft up to date' }}</p>
           </section>
           <section class="space-y-4 rounded-xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
             <h3 class="text-lg font-bold">Search engine optimization</h3>

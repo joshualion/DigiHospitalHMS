@@ -1,0 +1,46 @@
+name: Blog dependency security remediation
+on:
+  push:
+    branches: [feat/blog-publishing-enhancement]
+    paths: ['.github/workflows/blog-security-remediation.yml']
+permissions:
+  contents: write
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/blog-publishing-enhancement
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, intl, sqlite3, pdo_sqlite
+          coverage: none
+      - name: Resolve patched dependencies
+        run: composer update laravel/framework guzzlehttp/guzzle league/commonmark nesbot/carbon 'symfony/*' --with-all-dependencies --no-interaction --prefer-dist --no-progress
+      - name: Verify security gate
+        run: composer audit --locked --no-interaction
+      - name: Test updated dependencies
+        run: |
+          cp .env.testing.example .env.testing || true
+          php artisan key:generate --env=testing --force
+          php artisan test
+      - name: Commit verified lockfile to feature branch only
+        run: |
+          git add composer.lock
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'fix(security): resolve audited Composer dependencies'
+            for attempt in 1 2 3; do
+              git fetch origin feat/blog-publishing-enhancement
+              git rebase origin/feat/blog-publishing-enhancement
+              if git push origin HEAD:refs/heads/feat/blog-publishing-enhancement; then
+                exit 0
+              fi
+            done
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-composer-lock
+          path: composer.lock

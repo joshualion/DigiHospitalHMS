@@ -10,6 +10,7 @@ use App\Models\PublicSiteItem;
 use App\Models\PublicSiteMedia;
 use App\Models\PublicSitePage;
 use App\Models\StaffProfile;
+use App\Support\ArticleBody;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
@@ -99,25 +100,44 @@ class PublicSiteController extends Controller
             ->where('published_slug', $slug)
             ->firstOrFail();
 
+        return $this->renderArticle($item, $request);
+    }
+
+    public function articlePreview(PublicSiteItem $post, Request $request): Response
+    {
+        abort_unless(in_array('article', array_filter([$post->type, $post->draft_type, $post->published_type]), true), 404);
+        abort_unless($request->user()?->can('update', $post), 403);
+
+        return $this->renderArticle($post, $request, true);
+    }
+
+    private function renderArticle(PublicSiteItem $item, Request $request, bool $draft = false): Response
+    {
+        $hospital = $item->hospital;
+        $snapshot = $draft ? $item->draftSnapshot() : $item->publishedSnapshot();
+        $content = $snapshot['content'];
         $page = [
             'slug' => 'article',
-            'title' => $item->published_title ?? $item->title,
-            'content' => array_merge($this->normalizeContentImages($item->published_content ?? []), [
-                'body_html' => Str::markdown((string) ($item->published_content['body'] ?? ''), ['html_input' => 'strip', 'allow_unsafe_links' => false]),
+            'title' => $snapshot['title'] ?? $item->title,
+            'content' => array_merge($this->normalizeContentImages($content), [
+                'body_html' => ArticleBody::render($content),
             ]),
-            'seo' => ['title' => ($item->published_content['seo_title'] ?? null) ?: ($item->published_title ?? $item->title), 'description' => ($item->published_content['seo_description'] ?? null) ?: ($item->published_summary ?? $item->summary)],
-            'published_at' => $item->published_at?->toISOString(),
+            'seo' => [
+                'title' => ($content['seo_title'] ?? null) ?: ($snapshot['title'] ?? $item->title),
+                'description' => ($content['seo_description'] ?? null) ?: ($snapshot['summary'] ?? $item->summary),
+            ],
+            'published_at' => $draft ? null : $item->published_at?->toISOString(),
         ];
 
-        $page['seo'] = $this->seoPayload($hospital, $page, $request, $page['content']['image'] ?? null);
+        $page['seo'] = $this->seoPayload($hospital, $page, $request, $page['content']['image'] ?? null, $draft);
 
         return Inertia::render('Public/WebsitePage', [
-            'mode' => 'published',
+            'mode' => $draft ? 'preview' : 'published',
             'site' => $this->siteShell($hospital),
             'page' => $page,
             'sections' => [],
-            'items' => ['article' => [$this->itemPayload($item)]],
-            'comments' => ($item->published_content['comments_enabled'] ?? false) === true
+            'items' => ['article' => [$this->itemPayload($item, $draft)]],
+            'comments' => ! $draft && ($content['comments_enabled'] ?? false) === true
                 ? BlogComment::where('hospital_id', $hospital->id)->where('public_site_item_id', $item->id)->where('status', 'approved')->oldest()->limit(100)->get(['id', 'name', 'body', 'created_at'])
                 : [],
         ]);

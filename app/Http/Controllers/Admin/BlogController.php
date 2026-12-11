@@ -9,6 +9,7 @@ use App\Models\PublicSitePage;
 use App\Models\PublicSiteRevision;
 use App\Services\AuditService;
 use App\Services\PublicSitePublisher;
+use App\Support\ArticleBody;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -58,7 +59,7 @@ class BlogController extends FoundationController
             'post' => $post ? [
                 'id' => $post->id, 'title' => $post->draft_title ?? $post->title,
                 'slug' => $post->draft_slug ?? $post->slug, 'summary' => $post->draft_summary ?? $post->summary,
-                'content' => $post->draft_content ?? [], 'status' => $post->status,
+                'content' => $post->draft_content ?? [], 'body_html' => ArticleBody::render($post->draft_content ?? []), 'status' => $post->status,
                 'published_at' => $post->published_at?->toDateTimeString(),
                 'is_featured' => (bool) ($post->draft_is_featured ?? $post->is_featured),
             ] : null,
@@ -85,6 +86,7 @@ class BlogController extends FoundationController
             'summary' => ['nullable','string','max:1000'],
             'subtitle' => ['nullable','string','max:300'],
             'body' => ['required','string','max:100000'],
+            'body_format' => ['sometimes', Rule::in(['markdown', 'html'])],
             'author' => ['nullable','string','max:150'],
             'category' => ['nullable','string','max:100'],
             'tags' => ['nullable','string','max:500'],
@@ -185,7 +187,9 @@ class BlogController extends FoundationController
     private function content(array $data): array
     {
         return [
-            'subtitle' => $data['subtitle'] ?? '', 'body' => strip_tags($data['body']),
+            'subtitle' => $data['subtitle'] ?? '',
+            'body_format' => $data['body_format'] ?? 'markdown',
+            'body' => ($data['body_format'] ?? 'markdown') === 'html' ? ArticleBody::sanitize($data['body']) : strip_tags($data['body']),
             'excerpt' => $data['summary'] ?? '', 'author' => $data['author'] ?? '',
             'category' => $data['category'] ?? '', 'tags' => $data['tags'] ?? '',
             'seo_title' => $data['seo_title'] ?? '', 'seo_description' => $data['seo_description'] ?? '',

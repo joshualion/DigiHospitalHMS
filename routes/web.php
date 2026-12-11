@@ -345,6 +345,7 @@ Route::middleware(['auth', 'role:superadmin|admin|hospital-admin|receptionist|do
         Route::get('news', [BlogController::class, 'index'])->name('admin.news.index');
         Route::get('news/create', [BlogController::class, 'create'])->name('admin.news.create');
         Route::post('news', [BlogController::class, 'store'])->name('admin.news.store');
+        Route::get('news/{post}/preview', [PublicSiteController::class, 'articlePreview'])->name('admin.news.preview');
         Route::get('news/{post}/edit', [BlogController::class, 'edit'])->name('admin.news.edit');
         Route::patch('news/{post}', [BlogController::class, 'update'])->name('admin.news.update');
         Route::post('news/{post}/publish', [BlogController::class, 'publish'])->name('admin.news.publish');

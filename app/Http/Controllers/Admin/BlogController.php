@@ -59,7 +59,7 @@ class BlogController extends FoundationController
             'post' => $post ? [
                 'id' => $post->id, 'title' => $post->draft_title ?? $post->title,
                 'slug' => $post->draft_slug ?? $post->slug, 'summary' => $post->draft_summary ?? $post->summary,
-                'content' => $post->draft_content ?? [], 'status' => $post->status,
+                'content' => $post->draft_content ?? [], 'body_html' => ArticleBody::render($post->draft_content ?? []), 'status' => $post->status,
                 'published_at' => $post->published_at?->toDateTimeString(),
                 'is_featured' => (bool) ($post->draft_is_featured ?? $post->is_featured),
             ] : null,

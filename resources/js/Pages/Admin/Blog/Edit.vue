@@ -27,6 +27,7 @@ const upload = useForm({ title: '', alt_text: '', caption: '', credit: '', image
 const uploadTarget = ref('cover');
 const moderationNotes = ref({});
 const availableMedia = computed(() => props.media.map((asset) => ({ ...asset, reference: `/public-site/media/${asset.id}` })));
+const draftPreview = computed(() => props.post ? `/admin/news/${props.post.id}/preview` : null);
 const preview = computed(() => props.post?.status === 'published' ? `/news/${props.post?.slug}` : null);
 function warnUnsaved(event) {
   if (!form.isDirty) return;
@@ -86,6 +87,8 @@ function uploadImage() {
           <p class="mt-1 text-sm text-slate-500">Your draft is separate from the published article. Save changes before publishing.</p>
         </div>
         <div v-if="post" class="flex flex-wrap gap-2">
+          <a v-if="draftPreview && !form.isDirty" :href="draftPreview" target="_blank" rel="noopener noreferrer" class="rounded-lg border px-3 py-2 text-sm font-semibold">Preview draft ↗</a>
+          <button v-else type="button" disabled class="rounded-lg border px-3 py-2 text-sm opacity-50" title="Save your changes before previewing">Preview draft (save first)</button>
           <a v-if="preview" :href="preview" target="_blank" rel="noopener" class="rounded-lg border px-3 py-2 text-sm font-semibold">View published post ↗</a>
           <button v-if="post.status === 'published'" type="button" class="rounded-lg border px-3 py-2 text-sm font-semibold" @click="unpublish">Unpublish</button>
           <button v-if="can_publish" type="button" :disabled="form.isDirty" class="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50" @click="publish">Publish saved draft</button>
@@ -100,7 +103,7 @@ function uploadImage() {
             <label class="block text-sm font-semibold">Subtitle<input v-model="form.subtitle" maxlength="300" class="mt-1 w-full rounded-lg border-slate-300" placeholder="Optional standfirst beneath the title" /></label>
             <label class="block text-sm font-semibold">Short excerpt<textarea v-model="form.summary" maxlength="1000" rows="3" class="mt-1 w-full rounded-lg border-slate-300" placeholder="Shown on the news listing and shared links" /></label>
             <label class="block text-sm font-semibold">Post body</label>
-            <RichTextEditor v-model="form.body" :key="post?.id || 'new'" />
+            <RichTextEditor v-model="form.body" :media="availableMedia" :key="post?.id || 'new'" />
             <p class="text-xs text-slate-500">{{ form.processing ? 'Saving…' : form.isDirty ? 'Unsaved changes' : 'Draft up to date' }}</p>
           </section>
           <section class="space-y-4 rounded-xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">

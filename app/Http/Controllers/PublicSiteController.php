@@ -10,6 +10,7 @@ use App\Models\PublicSiteItem;
 use App\Models\PublicSiteMedia;
 use App\Models\PublicSitePage;
 use App\Models\StaffProfile;
+use App\Support\ArticleBody;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
@@ -103,7 +104,7 @@ class PublicSiteController extends Controller
             'slug' => 'article',
             'title' => $item->published_title ?? $item->title,
             'content' => array_merge($this->normalizeContentImages($item->published_content ?? []), [
-                'body_html' => Str::markdown((string) ($item->published_content['body'] ?? ''), ['html_input' => 'strip', 'allow_unsafe_links' => false]),
+                'body_html' => ArticleBody::render($item->published_content ?? []),
             ]),
             'seo' => ['title' => ($item->published_content['seo_title'] ?? null) ?: ($item->published_title ?? $item->title), 'description' => ($item->published_content['seo_description'] ?? null) ?: ($item->published_summary ?? $item->summary)],
             'published_at' => $item->published_at?->toISOString(),
